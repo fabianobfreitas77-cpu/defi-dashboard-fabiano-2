@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeFi Analytics Dashboard</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff;
+    --bg2: #f8f8f6;
+    --bg3: #f1efea;
+    --text: #1a1a18;
+    --text2: #6b6b66;
+    --text3: #9b9b96;
+    --border: rgba(0,0,0,0.12);
+    --border2: rgba(0,0,0,0.2);
+    --success-bg: #eaf3de; --success: #3b6d11;
+    --danger-bg: #fcebeb; --danger: #a32d2d;
+    --warning-bg: #faeeda; --warning: #854f0b;
+    --info-bg: #e6f1fb; --info: #185fa5;
+    --radius: 8px; --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a; --bg2: #252523; --bg3: #2e2e2b;
+      --text: #f0efe8; --text2: #a0a09a; --text3: #68685f;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.2);
+      --success-bg: #173404; --success: #c0dd97;
+      --danger-bg: #501313; --danger: #f7c1c1;
+      --warning-bg: #412402; --warning: #fac775;
+      --info-bg: #042c53; --info: #b5d4f4;
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; font-size: 14px; color: var(--text); background: var(--bg3); line-height: 1.5; }
+  .container { max-width: 960px; margin: 0 auto; padding: 1.5rem 1rem; }
+  .hdr { display: flex; justify-content: space-between; align-items: center; background: var(--bg); border-radius: var(--radius-lg); border: 0.5px solid var(--border); padding: 1rem 1.25rem; margin-bottom: 1.5rem; }
+  .hdr-title { font-size: 18px; font-weight: 500; display: flex; align-items: center; gap: 8px; }
+  .hdr-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  button.reload { padding: 6px 14px; border-radius: var(--radius); border: 0.5px solid var(--border2); background: var(--bg); color: var(--text); font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+  button.reload:hover { background: var(--bg2); }
+  .card { background: var(--bg); border-radius: var(--radius-lg); border: 0.5px solid var(--border); padding: 1rem 1.25rem; margin-bottom: 1.5rem; }
+  .sec-title { font-size: 11px; font-weight: 500; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; margin-bottom: .75rem; }
+  .banner { padding: .75rem 1rem; border-radius: var(--radius); font-size: 14px; font-weight: 500; margin-bottom: 1rem; display: flex; align-items: center; gap: 8px; }
+  .banner-exp { background: var(--success-bg); color: var(--success); }
+  .banner-cor { background: var(--danger-bg); color: var(--danger); }
+  .banner-lat { background: var(--warning-bg); color: var(--warning); }
+  .banner-info { background: var(--info-bg); color: var(--info); }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 1rem; }
+  .kpi { background: var(--bg2); border-radius: var(--radius); padding: .875rem 1rem; }
+  .kpi-label { font-size: 11px; color: var(--text2); margin-bottom: 4px; }
+  .kpi-value { font-size: 20px; font-weight: 500; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 6px 8px; border-bottom: 0.5px solid var(--border); color: var(--text2); font-weight: 500; white-space: nowrap; }
+  td { padding: 6px 8px; border-bottom: 0.5px solid var(--border); }
+  tr:last-child td { border-bottom: none; }
+  .pos { color: #16a34a; } .neg { color: #dc2626; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 500; margin-left: 4px; }
+  .b-warn { background: #fff3cd; color: #856404; }
+  .b-ok { background: #d1fae5; color: #065f46; }
+  .b-big { background: #fce7f3; color: #9d174d; }
+  .b-cheap { background: #d1fae5; color: #065f46; }
+  .b-exp { background: #fee2e2; color: #991b1b; }
+  .b-org { background: #d1fae5; color: #065f46; }
+  .b-norg { background: #fff3cd; color: #856404; }
+  .b-dil { background: #fff3cd; color: #856404; }
+  .faixa { margin-bottom: 1.5rem; }
+  .faixa-title { font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: .5rem; padding: 4px 0; border-bottom: 0.5px solid var(--border); }
+  .insights-list { padding-left: 1.2rem; }
+  .insights-list li { margin-bottom: 6px; font-size: 13px; line-height: 1.6; }
+  .analysis-sec h3 { font-size: 14px; font-weight: 500; margin: 1rem 0 .4rem; color: var(--text); }
+  .analysis-sec h3:first-child { margin-top: 0; }
+  .analysis-sec p { font-size: 13px; line-height: 1.65; color: var(--text2); }
+  .loading { color: var(--text2); font-size: 13px; padding: .5rem 0; }
+  .error { background: var(--danger-bg); color: var(--danger); border-radius: var(--radius); padding: .5rem .75rem; font-size: 12px; margin-bottom: .5rem; }
+  .footer { text-align: center; font-size: 11px; color: var(--text3); padding: 1.5rem 0 .5rem; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; font-size: 12px; color: var(--text2); }
+  .legend span { display: flex; align-items: center; gap: 4px; }
+  .leg-dot { width: 10px; height: 10px; border-radius: 2px; }
+  @media (max-width: 600px) { .kpis { grid-template-columns: 1fr 1fr; } th, td { padding: 5px 6px; } }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="hdr">
+    <div>
+      <div class="hdr-title"><i class="ti ti-chart-bar"></i> DeFi Analytics Dashboard</div>
+      <div class="hdr-sub" id="updated">Carregando dados...</div>
+    </div>
+    <button class="reload" onclick="location.reload()"><i class="ti ti-refresh"></i> Atualizar</button>
+  </div>
+
+  <div class="card" id="insights-card">
+    <div class="sec-title">Insights do dia</div>
+    <div class="loading">Carregando...</div>
+  </div>
+
+  <div class="card" id="regime-card">
+    <div class="sec-title">Regime de mercado</div>
+    <div class="loading">Carregando...</div>
+  </div>
+
+  <div class="card" id="stable-card">
+    <div class="sec-title">Saúde de stablecoins</div>
+    <div class="loading">Carregando...</div>
+  </div>
+
+  <div class="card" id="unlocks-card">
+    <div class="sec-title">Top 10 desbloqueios da semana</div>
+    <div class="loading">Carregando...</div>
+  </div>
+
+  <div class="card" id="tvl-card">
+    <div class="sec-title">Maiores altas de TVL por faixa</div>
+    <div class="loading">Carregando...</div>
+  </div>
+
+  <div class="card" id="cat-card">
+    <div class="sec-title">Setores que mais crescem</div>
+    <div class="loading">Carregando...</div>
+  </div>
+
+  <div class="card" id="rev-card">
+    <div class="sec-title">Líderes em receita</div>
+    <div class="loading">Carregando...</div>
+  </div>
+
+  <div class="card" id="val-card">
+    <div class="sec-title">Protocolos baratos (valuation)</div>
+    <div class="loading">Carregando...</div>
+  </div>
+
+  <div class="card" id="chain-card">
+    <div class="sec-title">Tendências de rede</div>
+    <div class="loading">Carregando...</div>
+  </div>
+
+  <div class="card" id="analysis-card">
+    <div class="sec-title">Análise do dia</div>
+    <div class="loading">Gerando análise...</div>
+  </div>
+
+  <div class="footer">Fonte: DefiLlama (defillama.com) &nbsp;·&nbsp; Não é recomendação de investimento.</div>
+</div>
+
+<script>
+const G = {};
+
+const fmt = {
+  usd(v) {
+    if (v == null || isNaN(v)) return 'N/D';
+    const a = Math.abs(v);
+    const s = v < 0 ? '-' : '';
+    if (a >= 1e9) return s + '$' + (a / 1e9).toFixed(2) + 'b';
+    if (a >= 1e6) return s + '$' + (a / 1e6).toFixed(2) + 'm';
+    if (a >= 1e3) return s + '$' + (a / 1e3).toFixed(1) + 'k';
+    return s + '$' + a.toFixed(0);
+  },
+  pct(v, mul = false) {
+    if (v == null || isNaN(v)) return 'N/D';
+    const p = mul ? v * 100 : v;
+    return (p >= 0 ? '+' : '') + p.toFixed(2) + '%';
+  },
+  pspan(v, mul = false) {
+    const t = fmt.pct(v, mul);
+    if (t === 'N/D') return t;
+    const p = mul ? v * 100 : v;
+    return `<span class="${p >= 0 ? 'pos' : 'neg'}">${t}</span>`;
+  },
+  name(s) {
+    if (!s) return '';
+    return s.replace(/^coingecko:/, '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  }
+};
+
+function set(id, html) {
+  const el = document.getElementById(id);
+  if (el) el.innerHTML = html;
+}
+
+async function apiFetch(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+async function loadProtocols() {
+  return apiFetch('https://api.llama.fi/protocols');
+}
+
+function renderRegime(protos) {
+  try {
+    const totalTvl = protos.reduce((s, p) => s + (p.tvl || 0), 0);
+    let tvl7 = 0, tvl30 = 0;
+    protos.forEach(p => {
+      const c7 = (p.change_7d || 0) / 100;
+      const c30 = (p.change_1m || 0) / 100;
+      if (c30 > -1) tvl30 += p.tvl / (1 + c30);
+      if (c7 > -1) tvl7 += p.tvl / (1 + c7);
+    });
+    const ch7 = (totalTvl - tvl7) / tvl7;
+    const ch30 = (totalTvl - tvl30) / tvl30;
+    const r = ch30 <= -0.05
+      ? { cls: 'banner-cor', txt: 'Mercado em correção', icon: 'ti-trending-down' }
+      : ch30 >= 0.05
+        ? { cls: 'banner-exp', txt: 'Mercado em expansão', icon: 'ti-trending-up' }
+        : { cls: 'banner-lat', txt: 'Mercado lateral', icon: 'ti-minus' };
+    G.regime = r.txt; G.tvlTotal = totalTvl; G.ch7 = ch7; G.ch30 = ch30;
+    set('regime-card', `
+      <div class="sec-title">Regime de mercado</div>
+      <div class="banner ${r.cls}"><i class="ti ${r.icon}"></i> ${r.txt}</div>
+      <div class="kpis">
+        <div class="kpi"><div class="kpi-label">TVL DeFi total</div><div class="kpi-value">${fmt.usd(totalTvl)}</div></div>
+        <div class="kpi"><div class="kpi-label">Variação 7d</div><div class="kpi-value">${fmt.pct(ch7 * 100)}</div></div>
+        <div class="kpi"><div class="kpi-label">Variação 30d</div><div class="kpi-value">${fmt.pct(ch30 * 100)}</div></div>
+        <div class="kpi" id="kpi-stable"><div class="kpi-label">Oferta stablecoins</div><div class="kpi-value">—</div></div>
+      </div>
+    `);
+  } catch(e) {
+    set('regime-card', `<div class="sec-title">Regime de mercado</div><div class="error">Erro: ${e.message}</div>`);
+  }
+}
+
+async function loadStablecoins() {
+  try {
+    const d = await apiFetch('https://stablecoins.llama.fi/stablecoins?includePrices=true');
+    const coins = (d.peggedAssets || []).sort((a, b) => (b.circulating?.peggedUSD || 0) - (a.circulating?.peggedUSD || 0));
+    const top7 = coins.slice(0, 7);
+    const total = coins.reduce((s, c) => s + (c.circulating?.peggedUSD || 0), 0);
+    G.stableTotal = total;
+    G.topStable = top7[0]?.symbol || 'USDT';
+    const el = document.getElementById('kpi-stable');
+    if (el) el.innerHTML = `<div class="kpi-label">Oferta stablecoins</div><div class="kpi-value">${fmt.usd(total)}</div>`;
+    const rows = top7.map(c => `<tr><td><strong>${c.symbol}</strong></td><td>${fmt.name(c.name)}</td><td>${fmt.usd(c.circulating?.peggedUSD || 0)}</td></tr>`).join('')
+      + `<tr style="font-weight:500"><td>TOTAL</td><td></td><td>${fmt.usd(total)}</td></tr>`;
+    set('stable-card', `
+      <div class="sec-title">Saúde de stablecoins</div>
+      <table><thead><tr><th>Símbolo</th><th>Nome</th><th>Oferta</th></tr></thead><tbody>${rows}</tbody></table>
+    `);
+  } catch(e) {
+    set('stable-card', `<div class="sec-title">Saúde de stablecoins</div><div class="error">Erro: ${e.message}</div>`);
+  }
+}
+
+async function loadUnlocks() {
+  try {
+    const d = await apiFetch('https://api.llama.fi/emission/upcoming?days=7');
+    let events = Array.isArray(d) ? d : (d.events || Object.values(d).flat());
+    events = events.filter(e => e && e.protocol);
+    const agg = {};
+    events.forEach(e => {
+      const k = e.protocol || '?';
+      if (!agg[k]) agg[k] = { name: k, usd: 0 };
+      agg[k].usd += (e.usdValue || 0);
+    });
+    const top10 = Object.values(agg).sort((a, b) => b.usd - a.usd).slice(0, 10);
+    G.bigUnlock = top10[0]?.name || null;
+    if (!top10.length) {
+      set('unlocks-card', `<div class="sec-title">Top 10 desbloqueios da semana</div><div class="loading">Nenhum desbloqueio encontrado.</div>`);
+      return;
+    }
+    const rows = top10.map(e => `<tr>
+      <td>${fmt.name(e.name)}</td>
+      <td>${fmt.usd(e.usd)}</td>
+      <td>${e.usd >= 50e6 ? '<span class="badge b-big">grande</span>' : ''}</td>
+    </tr>`).join('');
+    set('unlocks-card', `
+      <div class="sec-title">Top 10 desbloqueios da semana</div>
+      <table><thead><tr><th>Token</th><th>Valor US$</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    `);
+  } catch(e) {
+    set('unlocks-card', `<div class="sec-title">Top 10 desbloqueios da semana</div><div class="error">Erro: ${e.message}</div>`);
+  }
+}
+
+function renderTVL(protos) {
+  try {
+    const calc = protos.filter(p => p.tvl > 0 && p.change_1m != null).map(p => {
+      const c30 = (p.change_1m || 0) / 100;
+      const c7 = (p.change_7d || 0) / 100;
+      const c1 = (p.change_1d || 0) / 100;
+      const gain = c30 > -1 ? p.tvl - p.tvl / (1 + c30) : 0;
+      return { ...p, c30, c7, c1, gain };
+    });
+    const f1 = calc.filter(p => p.tvl >= 1e9).sort((a, b) => b.c30 - a.c30).slice(0, 8);
+    const f2 = calc.filter(p => p.tvl >= 1e8 && p.tvl < 1e9).sort((a, b) => b.c30 - a.c30).slice(0, 8);
+    const f3 = calc.filter(p => p.tvl >= 1e6 && p.tvl < 1e8).sort((a, b) => b.c30 - a.c30).slice(0, 8);
+    G.topTVLSolido = f1.find(p => p.gain >= 50e6)?.name || f1[0]?.name || 'N/D';
+    function tbl(arr) {
+      return `<table><thead><tr><th>Protocolo</th><th>TVL</th><th>Ganho 30d</th><th>30d</th><th>7d</th><th>24h</th></tr></thead><tbody>`
+        + arr.map(p => {
+          const sb = p.gain < 5e6 ? '<span class="badge b-warn">base baixa</span>' : p.gain >= 50e6 ? '<span class="badge b-ok">sólido</span>' : '';
+          return `<tr><td>${fmt.name(p.name)}${sb}</td><td>${fmt.usd(p.tvl)}</td><td>${fmt.usd(p.gain)}</td><td>${fmt.pspan(p.c30 * 100)}</td><td>${fmt.pspan(p.c7 * 100)}</td><td>${fmt.pspan(p.c1 * 100)}</td></tr>`;
+        }).join('') + '</tbody></table>';
+    }
+    set('tvl-card', `
+      <div class="sec-title">Maiores altas de TVL por faixa</div>
+      <div class="faixa"><div class="faixa-title">&gt; US$ 1 bilhão</div>${tbl(f1)}</div>
+      <div class="faixa"><div class="faixa-title">US$ 100M – 1B</div>${tbl(f2)}</div>
+      <div class="faixa"><div class="faixa-title">US$ 1M – 100M</div>${tbl(f3)}</div>
+      <div style="font-size:11px;color:var(--text2);margin-top:.5rem">
+        <span class="badge b-warn">base baixa</span> ganho absoluto &lt; US$ 5M (% alto, valor real pequeno) &nbsp;
+        <span class="badge b-ok">sólido</span> ganho absoluto &gt;= US$ 50M
+      </div>
+    `);
+  } catch(e) {
+    set('tvl-card', `<div class="sec-title">Maiores altas de TVL por faixa</div><div class="error">Erro: ${e.message}</div>`);
+  }
+}
+
+async function loadCategories(protos) {
+  try {
+    const catMap = {};
+    protos.forEach(p => {
+      const cat = p.category || 'Outros';
+      if (!catMap[cat]) catMap[cat] = { category: cat, tvl: 0, c30s: [], c7s: [] };
+      catMap[cat].tvl += (p.tvl || 0);
+      if (p.change_1m != null) catMap[cat].c30s.push({ tvl: p.tvl || 0, c: p.change_1m / 100 });
+      if (p.change_7d != null) catMap[cat].c7s.push({ tvl: p.tvl || 0, c: p.change_7d / 100 });
+    });
+    const cats = Object.values(catMap).map(c => {
+      const wc30 = c.c30s.reduce((s, x) => s + x.c * x.tvl, 0);
+      const wc7 = c.c7s.reduce((s, x) => s + x.c * x.tvl, 0);
+      const tw30 = c.c30s.reduce((s, x) => s + x.tvl, 0);
+      const tw7 = c.c7s.reduce((s, x) => s + x.tvl, 0);
+      return { ...c, c30: tw30 ? wc30 / tw30 : 0, c7: tw7 ? wc7 / tw7 : 0 };
+    }).filter(c => c.tvl > 0).sort((a, b) => b.c30 - a.c30).slice(0, 15);
+    G.topSector = cats[0]?.category || 'N/D';
+    const rows = cats.map(c => `<tr>
+      <td>${c.category}</td><td>${fmt.pspan(c.c30 * 100)}</td><td>${fmt.pspan(c.c7 * 100)}</td><td>${fmt.usd(c.tvl)}</td>
+    </tr>`).join('');
+    set('cat-card', `
+      <div class="sec-title">Setores que mais crescem</div>
+      <div class="banner banner-info"><i class="ti ti-award"></i> Setor #1: <strong>${cats[0]?.category}</strong> — crescimento 30d: ${fmt.pct(cats[0]?.c30 * 100)}</div>
+      <table><thead><tr><th>Categoria</th><th>30d</th><th>7d</th><th>TVL</th></tr></thead><tbody>${rows}</tbody></table>
+    `);
+  } catch(e) {
+    set('cat-card', `<div class="sec-title">Setores que mais crescem</div><div class="error">Erro: ${e.message}</div>`);
+  }
+}
+
+function renderRevenue(protos) {
+  try {
+    const ignore = ['tether', 'circle', 'grayscale', 'paxos', 'collector-crypt', 'courtyard'];
+    const valid = protos
+      .filter(p => p.name && !ignore.some(i => p.name.toLowerCase().includes(i)))
+      .map(p => ({ name: p.name, r30: p.revenue_30d || 0, r7: p.revenue_7d || 0, r1: p.revenue_1d || 0 }))
+      .filter(p => p.r30 > 0)
+      .sort((a, b) => b.r30 - a.r30).slice(0, 15);
+    G.topRev = valid[0]?.name || 'N/D';
+    const rows = valid.map(p => `<tr>
+      <td>${fmt.name(p.name)}</td><td>${fmt.usd(p.r1)}</td><td>${fmt.usd(p.r7)}</td><td>${fmt.usd(p.r30)}</td>
+    </tr>`).join('');
+    set('rev-card', `
+      <div class="sec-title">Líderes em receita</div>
+      <table><thead><tr><th>Protocolo</th><th>Receita 24h</th><th>7d</th><th>30d</th></tr></thead><tbody>${rows}</tbody></table>
+      <div style="font-size:11px;color:var(--text2);margin-top:.5rem">Excluídos emissores/custodiantes: Tether, Circle, Grayscale, Paxos.</div>
+    `);
+  } catch(e) {
+    set('rev-card', `<div class="sec-title">Líderes em receita</div><div class="error">Erro: ${e.message}</div>`);
+  }
+}
+
+function renderValuation(protos) {
+  try {
+    const valid = protos.filter(p => {
+      const mcap = p.mcap || 0;
+      const rev = (p.revenue_30d || 0) * 12;
+      return mcap >= 1e7 && rev >= 5e6;
+    }).map(p => {
+      const mcap = p.mcap;
+      const rev = (p.revenue_30d || 0) * 12;
+      const ps = mcap / rev;
+      const fdv = p.fdv || mcap;
+      return { name: p.name, mcap, rev, ps, fdv, tvl: p.tvl || 0 };
+    }).filter(p => p.ps > 0).sort((a, b) => a.ps - b.ps).slice(0, 14);
+    const rows = valid.map(p => {
+      const dil = p.fdv > 0 && p.mcap / p.fdv < 0.5;
+      const psCls = p.ps < 3 ? 'badge b-cheap' : p.ps > 15 ? 'badge b-exp' : '';
+      return `<tr>
+        <td>${fmt.name(p.name)}${dil ? '<span class="badge b-dil">diluição</span>' : ''}</td>
+        <td>${fmt.usd(p.mcap)}</td>
+        <td>${fmt.usd(p.rev)}</td>
+        <td>${psCls ? `<span class="${psCls}">` : ''}${p.ps.toFixed(1)}x${psCls ? '</span>' : ''}</td>
+        <td>${(p.rev / p.mcap).toFixed(2)}x</td>
+        <td>${p.tvl && p.mcap ? (p.tvl / p.mcap).toFixed(2) + 'x' : '—'}</td>
+        <td>${fmt.usd(p.fdv)}</td>
+      </tr>`;
+    }).join('');
+    set('val-card', `
+      <div class="sec-title">Protocolos baratos (valuation)</div>
+      <table><thead><tr><th>Protocolo</th><th>Mcap</th><th>Receita anual</th><th>P/S</th><th>Rec/Mcap</th><th>TVL/Mcap</th><th>FDV</th></tr></thead><tbody>${rows}</tbody></table>
+      <div style="font-size:11px;color:var(--text2);margin-top:.5rem">
+        <span class="badge b-cheap">P/S &lt; 3</span> barato &nbsp;
+        <span class="badge b-exp">P/S &gt; 15</span> caro &nbsp;
+        <span class="badge b-dil">diluição</span> mcap/FDV &lt; 0.5
+      </div>
+    `);
+  } catch(e) {
+    set('val-card', `<div class="sec-title">Protocolos baratos (valuation)</div><div class="error">Erro: ${e.message}</div>`);
+  }
+}
+
+async function loadChains(protos) {
+  try {
+    const chains = await apiFetch('https://api.llama.fi/chains');
+    const filtered = chains
+      .filter(c => c.tvl >= 2.5e8 && c.name !== 'All')
+      .map(c => ({ name: c.name, tvl: c.tvl, c30: (c.change_1m || 0) / 100, c7: (c.change_7d || 0) / 100 }))
+      .sort((a, b) => b.c30 - a.c30).slice(0, 6);
+    const topChain = filtered.find(c => c.c30 > 0) || filtered[0];
+    G.topChain = topChain?.name || 'N/D';
+    G.topChainC30 = topChain?.c30 || 0;
+    const rows = filtered.map(c => {
+      const org = c.c30 > 0;
+      return `<tr>
+        <td>${c.name} <span class="badge ${org ? 'b-org' : 'b-norg'}">${org ? 'crescimento' : 'lateral'}</span></td>
+        <td>${fmt.usd(c.tvl)}</td>
+        <td>${fmt.pspan(c.c30 * 100)}</td>
+        <td>${fmt.pspan(c.c7 * 100)}</td>
+      </tr>`;
+    }).join('');
+    let drillHTML = '';
+    if (topChain) {
+      const dp = protos.filter(p => (p.chains || []).includes(topChain.name) && p.tvl >= 5e6)
+        .sort((a, b) => (b.change_1m || 0) - (a.change_1m || 0)).slice(0, 7);
+      const drows = dp.map(p => `<tr>
+        <td>${fmt.name(p.name)}</td>
+        <td>${fmt.usd(p.tvl)}</td>
+        <td>${fmt.pspan((p.change_1m || 0))}</td>
+        <td>${fmt.pspan((p.change_7d || 0))}</td>
+      </tr>`).join('');
+      drillHTML = `<div class="faixa" style="margin-top:1.25rem"><div class="faixa-title">Principais projetos em ${topChain.name}</div>
+        <table><thead><tr><th>Protocolo</th><th>TVL</th><th>30d</th><th>7d</th></tr></thead><tbody>${drows}</tbody></table></div>`;
+    }
+    set('chain-card', `
+      <div class="sec-title">Tendências de rede</div>
+      <table><thead><tr><th>Rede</th><th>TVL</th><th>30d</th><th>7d</th></tr></thead><tbody>${rows}</tbody></table>
+      ${drillHTML}
+    `);
+  } catch(e) {
+    set('chain-card', `<div class="sec-title">Tendências de rede</div><div class="error">Erro: ${e.message}</div>`);
+  }
+}
+
+function renderInsights() {
+  const bullets = [
+    `<li>Regime: <strong>${G.regime || 'N/D'}</strong> — TVL total DeFi em ${fmt.usd(G.tvlTotal || 0)}, variação 30d: ${fmt.pct((G.ch30 || 0) * 100)}.</li>`,
+    `<li>Setor em destaque: <strong>${G.topSector || 'N/D'}</strong> lidera crescimento entre as categorias DeFi.</li>`,
+    `<li>TVL sólido: <strong>${fmt.name(G.topTVLSolido || 'N/D')}</strong> se destaca com maior ganho absoluto em 30d.</li>`,
+    `<li>Maior receita: <strong>${fmt.name(G.topRev || 'N/D')}</strong> lidera receita acumulada em 30d (excluindo emissores).</li>`,
+    `<li>Stablecoins: oferta total em <strong>${fmt.usd(G.stableTotal || 0)}</strong> — contração sinaliza saída de capital do ecossistema.</li>`,
+    `<li>Rede em destaque: <strong>${G.topChain || 'N/D'}</strong> com crescimento de TVL 30d de ${fmt.pct((G.topChainC30 || 0) * 100)}.</li>`,
+    G.bigUnlock ? `<li>Maior unlock da semana: <strong>${fmt.name(G.bigUnlock)}</strong> — monitorar pressão de venda.</li>` : '',
+  ].filter(Boolean).join('');
+  set('insights-card', `<div class="sec-title">Insights do dia</div><ul class="insights-list">${bullets}</ul>`);
+}
+
+function renderAnalysis() {
+  set('analysis-card', `
+    <div class="sec-title">Análise do dia</div>
+    <div class="analysis-sec">
+      <h3>Maiores crescimentos de TVL (30d)</h3>
+      <p><strong>${fmt.name(G.topTVLSolido || 'N/D')}</strong> apresenta crescimento com ganho absoluto relevante. Protocolos marcados como "base baixa" têm percentual alto mas valor real pequeno — não representam expansão real de liquidez.</p>
+      <h3>Maiores em receita (30d)</h3>
+      <p><strong>${fmt.name(G.topRev || 'N/D')}</strong> lidera em receita acumulada. Receita real indica uso genuíno do protocolo — diferente de emissão de tokens, que não é receita sustentável.</p>
+      <h3>Protocolos baratos (valuation)</h3>
+      <p>P/S abaixo de 3x sugere subvalorização relativa ao fluxo de caixa. TVL/Mcap acima de 1x indica capital depositado maior que o valor de mercado. Atenção a protocolos com mcap/FDV abaixo de 0.5 — mais da metade dos tokens ainda vai circular, o que pode pressionar preços.</p>
+      <h3>Tendências de rede</h3>
+      <p><strong>${G.topChain || 'N/D'}</strong> lidera crescimento 30d entre as grandes redes. Crescimento orgânico ocorre quando TVL e taxas sobem em conjunto. TVL crescendo sem fees pode indicar capital parado ou incentivado artificialmente.</p>
+      <h3>Tema macro</h3>
+      <p>O setor <strong>${G.topSector || 'N/D'}</strong> lidera expansão entre categorias DeFi. Em períodos de correção, capital tende a migrar para protocolos com receita real e yields sustentáveis. Monitorar oferta de stablecoins é essencial: contração sinaliza saída de capital do ecossistema crypto.</p>
+    </div>
+  `);
+}
+
+async function main() {
+  document.getElementById('updated').textContent = 'Atualizado: ' + new Date().toLocaleString('pt-BR');
+  try {
+    const protos = await loadProtocols();
+    await Promise.all([
+      Promise.resolve(renderRegime(protos)),
+      loadStablecoins(),
+      loadUnlocks(),
+      Promise.resolve(renderTVL(protos)),
+      loadCategories(protos),
+      Promise.resolve(renderRevenue(protos)),
+      Promise.resolve(renderValuation(protos)),
+      loadChains(protos),
+    ]);
+    renderInsights();
+    renderAnalysis();
+  } catch(e) {
+    console.error('Erro geral:', e);
+  }
+}
+
+main();
+</script>
+</body>
+</html>
